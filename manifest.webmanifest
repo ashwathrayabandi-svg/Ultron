@@ -1,0 +1,17 @@
+{
+  "name": "ULTRON :: OMNI-CORE NEXUS v12.0",
+  "short_name": "ULTRON NEXUS",
+  "description": "AI command workspace with NVIDIA Nemotron 3.5 Super VL, universal ZIP/RAR/file studio, hardened sandbox, and automatic .zip outputs.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050204",
+  "theme_color": "#ff1e27",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
