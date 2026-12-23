@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en" class="dark h-full" data-device-mode="pc" data-device-source="auto">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#070203">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>ULTRON :: OMNI-CORE NEXUS v12.0</title>
+    <meta name="description" content="ULTRON OMNI-CORE NEXUS — an AI command workspace powered by NVIDIA Nemotron 3.5 Super VL." />
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <!-- Pre-check Mobile vs Tablet vs PC BEFORE first paint to prevent layout flash -->
+    <script>
+    (function () {
+        var pref = 'auto';
+        try { pref = localStorage.getItem('ULTRON_DEVICE_PREF') || 'auto'; } catch (e) {}
+        if (pref !== 'pc' && pref !== 'mobile' && pref !== 'auto') pref = 'auto';
+        var ua = navigator.userAgent || '';
+        var uaMobile = false;
+        try { uaMobile = Boolean(navigator.userAgentData && navigator.userAgentData.mobile); } catch (e) {}
+        var isPhoneUA = uaMobile || /Android.*Mobile|iPhone|iPod|Windows Phone|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+        var isTabletUA = /iPad|Tablet|PlayBook|Silk|Android(?!.*Mobile)/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+        var w = Math.min(window.innerWidth || screen.width || 1280, screen.width || window.innerWidth || 1280);
+        var vw = window.innerWidth || w;
+        var coarse = false;
+        try { coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
+        var mode = 'pc';
+        if (pref === 'pc' || pref === 'mobile') {
+            mode = pref;
+        } else if (isPhoneUA || vw < 768 || (coarse && vw < 900 && !isTabletUA)) {
+            mode = 'mobile';
+        } else if (isTabletUA || (coarse && vw <= 1024) || (vw >= 768 && vw < 1024)) {
+            mode = 'tablet';
+        } else {
+            mode = 'pc';
+        }
+        var root = document.documentElement;
+        root.dataset.deviceMode = mode;
+        root.dataset.deviceSource = pref === 'auto' ? 'auto' : 'manual';
+        window.__ULTRON_PRECHECK = { mode: mode, pref: pref, isPhoneUA: isPhoneUA, isTabletUA: isTabletUA, coarse: coarse };
+    })();
+    </script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- Custom HUD Design System -->
+    <link rel="stylesheet" href="assets/css/app.css">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@1.95.0/dist/umd/lucide.min.js"></script>
+    <!-- Universal File & Archive Engines (ZIP, PDF, DOCX, XLSX; RAR/7Z/TAR lazy-loaded via WASM) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+</head>
+
+<body class="min-h-full flex flex-col justify-between cyber-grid relative device-pc">
+    <script>
+    (function () {
+        var m = document.documentElement.dataset.deviceMode || 'pc';
+        document.body.classList.remove('device-pc', 'device-tablet', 'device-mobile');
+        document.body.classList.add('device-' + m);
+    })();
+    </script>
+    <div class="scanlines fixed inset-0 z-40"></div>
+    <div id="sidebar-backdrop" onclick="toggleSidebar(false)" aria-hidden="true"></div>
+
+    <div id="main-shell" class="flex flex-col gap-2 relative">
+
+        <!-- TOP COMMAND HEADER -->
+        <header id="top-header" class="relative bg-[var(--panel-bg)] border-glow rounded-md px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 select-none">
+            <div class="hud-corner-tl"></div><div class="hud-corner-tr"></div>
+            <div class="hud-corner-bl"></div><div class="hud-corner-br"></div>
+
+            <!-- Branding & Sidebar / HUD Drawer Toggle -->
+            <div class="flex items-center gap-2 min-w-0">
+                <button id="btn-sidebar-toggle" onclick="toggleSidebar()" aria-expanded="true" aria-controls="hud-sidebar" title="Toggle HUD Telemetry Sidebar / Drawer (Ctrl+B)"
+                    class="flex items-center justify-center w-8 h-8 rounded bg-black/70 hover:bg-gray-800 border border-gray-800 hover:border-gray-600 text-gray-300 hover:text-white transition shrink-0">
+                    <i data-lucide="panel-left" class="w-4 h-4"></i>
+                </button>
+                <div class="relative flex items-center justify-center w-9 h-9 rounded border theme-border bg-black/75 shadow-[0_0_12px_var(--theme-glow)] shrink-0" id="avatar-container">
+                    <i data-lucide="cpu" class="w-5 h-5 theme-text animate-pulse"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="font-orbitron text-sm xl:text-base font-black tracking-wider xl:tracking-widest text-white text-glow-theme flex items-center gap-1.5 leading-tight whitespace-nowrap">
+                        <span id="header-title">U L T R O N</span>
+                        <span class="header-version-badge text-[9px] font-mono theme-text border theme-border px-1 py-0.5 rounded bg-black/70">v12.0</span>
+                    </h1>
+                    <p id="header-subtitle-row" class="text-[9px] text-gray-400 font-mono tracking-wider flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
+                        <span id="header-subtitle">OMNI-CORE NEXUS</span>
+                        <span class="inline-block w-1.5 h-1.5 rounded-full theme-bg animate-ping"></span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher Bar -->
+            <nav id="workspace-nav" role="tablist" aria-label="Workspaces" class="flex items-center gap-1 bg-black/75 p-1 rounded-md border border-gray-800/90 max-w-full no-scrollbar overflow-x-auto">
+                <button role="tab" aria-selected="true" onclick="switchWorkspace('chat')" id="tab-chat" title="Neural Chat (Alt+1)"
+                    class="mode-tab active px-2 xl:px-2.5 py-1.5 rounded text-[10px] font-orbitron tracking-wide xl:tracking-wider flex items-center gap-1 xl:gap-1.5 whitespace-nowrap">
+                    <i data-lucide="message-square-code" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="tab-label-full">CHAT</span>
+                    <span class="tab-label-short">CHAT</span>
+                </button>
+                <button role="tab" aria-selected="false" onclick="switchWorkspace('code')" id="tab-code" title="Code Architect (Alt+2)"
+                    class="mode-tab px-2 xl:px-2.5 py-1.5 rounded text-[10px] font-orbitron tracking-wide xl:tracking-wider flex items-center gap-1 xl:gap-1.5 whitespace-nowrap">
+                    <i data-lucide="blocks" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="tab-label-full">CODE<span class="hidden 2xl:inline"> ARCHITECT</span></span>
+                    <span class="tab-label-short">CODE</span>
+                </button>
+                <button role="tab" aria-selected="false" onclick="switchWorkspace('photo')" id="tab-photo" title="Optic Forge (Alt+3)"
+                    class="mode-tab px-2 xl:px-2.5 py-1.5 rounded text-[10px] font-orbitron tracking-wide xl:tracking-wider flex items-center gap-1 xl:gap-1.5 whitespace-nowrap">
+                    <i data-lucide="image-plus" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="tab-label-full">OPTIC<span class="hidden 2xl:inline"> FORGE</span></span>
+                    <span class="tab-label-short">OPTIC</span>
+                </button>
+                <button role="tab" aria-selected="false" onclick="switchWorkspace('video')" id="tab-video" title="Temporal Synth (Alt+4)"
+                    class="mode-tab px-2 xl:px-2.5 py-1.5 rounded text-[10px] font-orbitron tracking-wide xl:tracking-wider flex items-center gap-1 xl:gap-1.5 whitespace-nowrap">
+                    <i data-lucide="clapperboard" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="tab-label-full">SYNTH<span class="hidden 2xl:inline"> STUDIO</span></span>
+                    <span class="tab-label-short">SYNTH</span>
+                </button>
+                <button role="tab" aria-selected="false" onclick="switchWorkspace('files')" id="tab-files" title="Universal File & Archive Studio (Alt+5)"
+                    class="mode-tab px-2 xl:px-2.5 py-1.5 rounded text-[10px] font-orbitron tracking-wide xl:tracking-wider flex items-center gap-1 xl:gap-1.5 whitespace-nowrap">
+                    <i data-lucide="folder-archive" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="tab-label-full">FILES<span class="hidden 2xl:inline"> / ZIP</span></span>
+                    <span class="tab-label-short">FILES</span>
+                </button>
+            </nav>
+
+            <!-- Hardware Telemetry & Controls -->
+            <div id="header-actions" class="flex items-center gap-1.5 shrink-0">
+                <div class="pc-telemetry-strip items-center gap-4 text-[10px] font-mono border-r border-gray-800 pr-3 mr-1">
+                    <div>
+                        <span class="text-gray-500 block text-[8px]">ACTIVE ENGINE</span>
+                        <span class="theme-text font-bold uppercase max-w-[140px] truncate block" id="telemetry-provider-label">NEMOTRON</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-500 block text-[8px]">THROUGHPUT</span>
+                        <span class="text-white font-bold" id="telemetry-throughput">--</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-500 block text-[8px]">HARDWARE TIER</span>
+                        <span class="text-white font-bold" id="telemetry-hw-tier">PROBING...</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-500 block text-[8px]">VAULT STORAGE</span>
+                        <span class="text-emerald-400 font-bold" id="telemetry-vault-size">0.0 MB</span>
+                    </div>
+                </div>
+
+                <!-- Auto Mobile / PC Mode Badge & Switcher -->
+                <button id="btn-device-mode" onclick="cycleDeviceMode()" data-source="auto" title="Auto-detected device layout — click to switch AUTO / PC / MOBILE"
+                    class="device-mode-btn px-2 py-1.5 text-[10px] font-mono bg-black/70 hover:bg-gray-800 text-emerald-300 border rounded flex items-center gap-1 transition">
+                    <span id="device-mode-icon" class="inline-flex"><i data-lucide="monitor" class="w-3.5 h-3.5"></i></span>
+                    <span id="device-mode-label" class="font-bold hidden sm:inline">AUTO: PC</span>
+                </button>
+
+                <button onclick="toggleHardwareModal()" title="Device Specs & Local Storage Vault"
+                    class="px-2 py-1.5 text-[10px] font-mono bg-black/70 hover:bg-gray-800 text-gray-200 border theme-border rounded flex items-center gap-1.5 transition">
+                    <i data-lucide="gauge" class="w-3.5 h-3.5 theme-text"></i>
+                    <span class="hidden lg:inline" id="hw-badge-short">SPECS</span>
+                </button>
+                <button onclick="cycleIdentity()" title="Switch AI Persona & HUD Theme"
+                    class="px-2 py-1.5 text-[10px] font-mono bg-black/70 hover:bg-gray-800 text-white border theme-border rounded flex items-center gap-1.5 transition">
+                    <span id="identity-dot" class="w-2 h-2 rounded-full theme-bg shrink-0"></span>
+                    <span id="btn-identity-label">ULTRON</span>
+                </button>
+                <button onclick="toggleApiModal()" title="AI Core Gateway & Backups"
+                    class="px-2 py-1.5 text-[10px] font-mono bg-black/70 hover:bg-gray-800 theme-text border theme-border rounded flex items-center gap-1.5 transition relative">
+                    <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">APIs</span>
+                    <span id="api-link-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                </button>
+                <button id="btn-voice" onclick="toggleVoice()" aria-pressed="true" title="Toggle Vocal Synthesizer"
+                    class="voice-btn px-2 py-1.5 text-[10px] font-mono bg-black/70 hover:bg-gray-800 text-gray-200 border theme-border rounded flex items-center gap-1.5 transition">
+                    <span id="voice-icon" class="inline-flex"><i data-lucide="volume-2" class="w-3.5 h-3.5 theme-text"></i></span>
+                    <span id="voice-status-text" class="hidden xl:inline">VOICE: ON</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN GRID WORKSPACE -->
+        <div id="main-workspace-grid" class="flex-1 gap-2.5 min-h-0">
+
+            <!-- LEFT TELEMETRY & SYSTEM DIAGNOSTICS COLUMN (Slide-over drawer on Mobile/Tablet) -->
+            <aside id="hud-sidebar" class="flex flex-col gap-2.5 min-h-0" aria-label="HUD Telemetry Sidebar">
+                <div id="sidebar-drawer-header" class="hidden items-center justify-between border-b theme-border pb-2 mb-0.5 shrink-0">
+                    <span class="font-orbitron text-xs font-bold text-white flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-4 h-4 theme-text"></i> HUD TELEMETRY
+                    </span>
+                    <button onclick="toggleSidebar(false)" aria-label="Close HUD drawer" class="p-1.5 rounded bg-black/70 border border-gray-800 text-gray-300 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="relative bg-[var(--panel-bg)] border-glow rounded-md p-2.5 flex flex-col items-center justify-center select-none shrink-0">
+                    <div class="hud-corner-tl"></div><div class="hud-corner-tr"></div>
+                    <div class="hud-corner-bl"></div><div class="hud-corner-br"></div>
+
+                    <div class="w-full flex justify-between items-center text-[10px] text-gray-400 px-1">
+                        <span class="font-orbitron font-bold text-white tracking-wider">CORE MATRIX</span>
+                        <span id="fps-counter" class="theme-text font-mono">60 FPS</span>
+                    </div>
+                    <canvas id="canvas-reactor" class="w-28 h-28 lg:w-32 lg:h-32 my-1 cursor-pointer" onclick="pulseCore()" title="Click to pulse core energy"></canvas>
+
+                    <div class="w-full bg-black/65 border theme-border rounded p-1.5 flex flex-col gap-1">
+                        <div class="flex justify-between items-center text-[9px] text-gray-400">
+                            <span>VOCAL SYNTHESIZER</span>
+                            <span id="audio-state-text" class="theme-text font-bold">STANDBY</span>
+                        </div>
+                        <canvas id="canvas-waveform" class="w-full h-7 rounded bg-black/80"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-[var(--panel-bg)] border-glow rounded-md p-2.5 relative text-[10px] shrink-0">
+                    <div class="hud-corner-tl"></div><div class="hud-corner-tr"></div>
+                    <div class="hud-corner-bl"></div><div class="hud-corner-br"></div>
+                    <div class="flex items-center justify-between border-b border-gray-800 pb-1.5 mb-2 select-none">
+                        <span class="font-orbitron font-bold text-white flex items-center gap-1.5">
+                            <i data-lucide="microchip" class="w-3.5 h-3.5 theme-text"></i> DEVICE MATRIX
+                        </span>
+                        <span id="spec-mode-pill" class="px-1.5 py-0.5 rounded bg-black border theme-border theme-text font-bold text-[9px]">AUTO</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                        <div class="bg-black/55 p-1.5 rounded border border-gray-800/80">
+                            <span class="text-gray-500 block text-[8px]">DETECTED FORM</span>
+                            <span id="spec-form" class="text-emerald-400 font-bold">--</span>
+                        </div>
+                        <div class="bg-black/55 p-1.5 rounded border border-gray-800/80">
+                            <span class="text-gray-500 block text-[8px]">VIEWPORT</span>
+                            <span id="spec-viewport" class="text-white font-bold">--</span>
+                        </div>
+                        <div class="bg-black/55 p-1.5 rounded border border-gray-800/80">
+                            <span class="text-gray-500 block text-[8px]">CPU THREADS</span>
+                            <span id="spec-cpu" class="text-white font-bold">--</span>
+                        </div>
+                        <div class="bg-black/55 p-1.5 rounded border border-gray-800/80">
+                            <span class="text-gray-500 block text-[8px]">MEMORY EST.</span>
+                            <span id="spec-ram" class="text-white font-bold">--</span>
+                        </div>
+                        <div class="bg-black/55 p-1.5 rounded border border-gray-800/80 col-span-2 truncate">
+                            <span class="text-gray-500 block text-[8px]">GPU ACCELERATOR</span>
+                            <span id="spec-gpu" class="text-gray-300 truncate block" title="Detected GPU">--</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-1.5 mt-2 select-none" role="group" aria-label="Performance profile">
+                        <button id="perf-btn-eco" onclick="setPerformanceProfile('eco')" class="hud-pill flex-1 py-1.5 rounded text-[9px] font-orbitron">ECO</button>
+                        <button id="perf-btn-balanced" onclick="setPerformanceProfile('balanced')" class="hud-pill flex-1 py-1.5 rounded text-[9px] font-orbitron">BALANCED</button>
+                        <button id="perf-btn-apex" onclick="setPerformanceProfile('apex')" class="hud-pill flex-1 py-1.5 rounded text-[9px] font-orbitron">APEX</button>
+                    </div>
+                    <div class="flex gap-1.5 mt-1.5 select-none" role="group" aria-label="Layout mode override">
+                        <button id="dev-btn-auto" onclick="setDeviceMode('auto')" class="hud-pill flex-1 py-1 rounded text-[9px] font-orbitron">AUTO</button>
+                        <button id="dev-btn-pc" onclick="setDeviceMode('pc')" class="hud-pill flex-1 py-1 rounded text-[9px] font-orbitron">PC UI</button>
+                        <button id="dev-btn-mobile" onclick="setDeviceMode('mobile')" class="hud-pill flex-1 py-1 rounded text-[9px] font-orbitron">MOBILE UI</button>
+                    </div>
+                </div>
+
+                <div class="flex-1 bg-[var(--panel-bg)] border-glow rounded-md p-2.5 flex flex-col min-h-[150px] overflow-hidden relative">
+                    <div class="hud-corner-tl"></div><div class="hud-corner-tr"></div>
+                    <div class="hud-corner-bl"></div><div class="hud-corner-br"></div>
+                    <div class="flex items-center justify-between pb-1.5 border-b theme-border mb-1.5 select-none">
+                        <span class="text-[10px] font-mono theme-text font-bold flex items-center gap-1.5">
+                            <i data-lucide="terminal" class="w-3.5 h-3.5"></i> TELEMETRY STREAM
+                        </span>
+                        <button onclick="clearDiagnosticLog()" class="text-[9px] text-gray-400 hover:text-white transition">CLEAR</button>
+                    </div>
+                    <div id="diagnostic-terminal" class="flex-1 font-mono text-[10px] space-y-1 overflow-y-auto pr-1 text-gray-400 select-text"></div>
+                </div>
+            </aside>
+
+            <!-- RIGHT DYNAMIC STUDIO WORKSPACE (4 MODES) -->
+            <main id="workspace-column" class="flex flex-col bg-[var(--panel-bg)] border-glow rounded-md min-h-0 relative overflow-hidden">
+                <div class="hud-corner-tl"></div><div class="hud-corner-tr"></div>
+                <div class="hud-corner-bl"></div><div class="hud-corner-br"></div>
+
+                <!-- MODE 1: NEURAL CHAT -->
+                <section id="workspace-chat" class="flex-1 flex flex-col min-h-0 relative">
+                    <div class="px-2.5 sm:px-4 py-2 border-b theme-border bg-black/50 flex flex-wrap justify-between items-center gap-1.5 select-none shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i data-lucide="messages-square" class="w-4 h-4 theme-text shrink-0"></i>
+                            <span class="font-orbitron text-xs font-bold tracking-wider text-white truncate">NEURAL TRANSMISSION</span>
+                            <button id="core-status" onclick="toggleApiModal()" role="status" title="Open AI Core Gateway"
+                                class="core-status text-[9px] px-2 py-0.5 rounded font-mono shrink-0">LINKING...</button>
+                        </div>
+                        <div class="flex items-center gap-1 min-w-0 w-full sm:w-auto">
+                            <select id="chat-session-select" onchange="openChatSession(this.value)" aria-label="Chat session"
+                                class="hud-select text-[10px] px-2 py-1 flex-1 min-w-0 sm:flex-none sm:w-44 truncate"></select>
+                            <button onclick="renameChatSession()" title="Rename current session" aria-label="Rename session"
+                                class="text-[10px] text-gray-300 hover:text-white flex items-center justify-center p-1.5 bg-black/60 hover:bg-gray-800 rounded border border-gray-800 transition shrink-0">
+                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                            </button>
+                            <button onclick="newChatSession()" title="Start new chat session" aria-label="New session"
+                                class="text-[10px] theme-text hover:text-white flex items-center gap-1 px-2 py-1.5 bg-black/60 hover:bg-gray-800 rounded border theme-border transition shrink-0">
+                                <i data-lucide="plus" class="w-3 h-3"></i> <span class="hidden sm:inline">NEW</span>
+                            </button>
+                            <button onclick="exportChatTranscript()" title="Export transcript as Markdown" aria-label="Export transcript"
+                                class="text-[10px] text-gray-300 hover:text-white flex items-center gap-1 px-2 py-1.5 bg-black/60 hover:bg-gray-800 rounded border border-gray-800 transition shrink-0">
+                                <i data-lucide="download" class="w-3 h-3"></i> <span class="hidden sm:inline">EXPORT</span>
+                            </button>
+                            <button onclick="deleteChatSession()" title="Delete current session" aria-label="Delete session"
+                                class="text-[10px] text-red-300 hover:text-red-200 flex items-center justify-center p-1.5 bg-black/60 hover:bg-red-950/60 rounded border border-gray-800 transition shrink-0">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="chat-drop-overlay" class="hidden absolute inset-0 z-20 bg-black/85 backdrop-blur-sm border-2 border-dashed theme-border m-2 rounded-md flex-col items-center justify-center gap-2 pointer-events-none">
+                        <i data-lucide="upload-cloud" class="w-10 h-10 theme-text"></i>
+                        <div class="font-orbitron text-xs font-bold text-white tracking-widest text-center px-3">DROP ZIP, RAR, 7Z, PDF, CODE, IMAGES OR VIDEO</div>
+                        <div class="text-[10px] text-gray-400">Archives & documents unpack automatically into AI context and File Studio</div>
+                    </div>
+
+                    <div id="chat-messages" class="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-3 sm:space-y-4 font-mono text-xs sm:text-sm select-text"></div>
+
+                    <div class="px-2.5 py-1.5 bg-black/45 border-t border-gray-900 flex gap-1.5 overflow-x-auto no-scrollbar text-[10px] select-none shrink-0">
+                        <button onclick="document.getElementById('chat-file').click()" class="px-2.5 py-1 bg-black/75 hover:bg-gray-800 border theme-border rounded theme-text whitespace-nowrap transition shrink-0">Open ZIP/RAR/Media</button>
+                        <button onclick="quickPrompt('Explain quantum computing in 3 crisp bullet points.')" class="px-2.5 py-1 bg-black/75 hover:bg-gray-800 border border-gray-800 rounded text-gray-300 hover:text-white whitespace-nowrap transition shrink-0">Quantum Brief</button>
+                        <button onclick="quickPrompt('Write a Python script for an async port scanner with clean error handling.')" class="px-2.5 py-1 bg-black/75 hover:bg-gray-800 border border-gray-800 rounded text-gray-300 hover:text-white whitespace-nowrap transition shrink-0">Python Tool</button>
+                        <button onclick="quickPrompt('Design a full-stack architecture for a real-time multiplayer game.')" class="px-2.5 py-1 bg-black/75 hover:bg-gray-800 border border-gray-800 rounded text-gray-300 hover:text-white whitespace-nowrap transition shrink-0">Game Arch</button>
+                        <button onclick="switchWorkspace('code')" class="px-2.5 py-1 bg-black/75 hover:bg-gray-800 border theme-border rounded theme-text whitespace-nowrap transition shrink-0">App Builder →</button>
+                    </div>
+
+                    <div class="bg-black/65 px-2.5 border-t theme-border shrink-0">
+                        <p id="attach-status" role="status" class="text-[10px] text-amber-300 empty:hidden pt-1.5"></p>
+                        <div id="attach-tray" class="flex gap-2 overflow-x-auto empty:hidden pt-1.5 pb-1"></div>
+                    </div>
+                    <div id="chat-composer" class="p-2.5 bg-black/65 flex flex-wrap sm:flex-nowrap items-end gap-2 shrink-0">
+                        <label title="Attach images or a video (or paste / drag-and-drop)" class="composer-btn p-2.5 bg-black hover:bg-gray-900 border theme-border theme-text rounded cursor-pointer shrink-0 transition flex items-center justify-center">
+                            <i data-lucide="paperclip" class="w-4 h-4"></i>
+                            <span class="sr-only">Attach images or a video</span>
+                            <input id="chat-file" type="file" accept="image/*,video/*,.zip,.rar,.7z,.tar,.gz,.bz2,.xz,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,.json,.html,.htm,.css,.js,.ts,.py,.cpp,.c,.java,.cs,.go,.rs,.xml,.yaml,.yml,.sql" multiple class="sr-only" onchange="attachFiles(this.files); this.value=''">
+                        </label>
+                        <button id="btn-think" onclick="toggleThinking()" aria-pressed="false" title="Let Nemotron reason step-by-step before answering"
+                            class="composer-btn think-toggle px-2.5 py-2.5 rounded text-[10px] font-orbitron flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="brain" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span id="think-label-full">DEEP THINK: OFF</span>
+                            <span id="think-label-short">THINK: OFF</span>
+                        </button>
+                        <textarea id="user-input" rows="1" placeholder="Transmit a directive, paste an image, or Shift+Enter for a new line..." aria-label="Message"
+                            class="order-first sm:order-none basis-full sm:basis-0 flex-1 bg-black/85 border theme-border text-white rounded px-3 py-2 text-xs sm:text-sm focus:outline-none resize-none font-mono placeholder:text-gray-500 max-h-36 overflow-y-auto leading-relaxed"
+                            oninput="autoResizeChatInput(this)"
+                            onkeydown="handleKeyDown(event)"></textarea>
+                        <button id="btn-submit" onclick="submitDirective()" class="composer-btn ml-auto sm:ml-0 px-4 py-2.5 theme-bg text-black font-orbitron font-bold text-xs tracking-wider rounded border border-white/40 hover:brightness-110 transition flex items-center gap-1.5 shrink-0">
+                            <span>TRANSMIT</span>
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- MODE 2: CODE ARCHITECT -->
+                <section id="workspace-code" class="hidden flex-1 flex flex-col min-h-0">
+                    <div class="px-2.5 sm:px-3 py-2 border-b theme-border bg-black/50 flex flex-wrap justify-between items-center gap-1.5 select-none shrink-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <i data-lucide="blocks" class="w-4 h-4 theme-text shrink-0"></i>
+                            <span class="font-orbitron text-xs font-bold tracking-wider text-white">CODE ARCHITECT</span>
+                            <div class="flex items-center gap-1 bg-black/70 p-0.5 rounded border border-gray-800" role="group" aria-label="Editor layout">
+                                <button id="view-btn-split" onclick="setCodeViewMode('split')" class="hud-pill active px-2 py-0.5 rounded text-[9px] font-orbitron">SPLIT</button>
+                                <button id="view-btn-code" onclick="setCodeViewMode('code')" class="hud-pill px-2 py-0.5 rounded text-[9px] font-orbitron">CODE</button>
+                                <button id="view-btn-preview" onclick="setCodeViewMode('preview')" class="hud-pill px-2 py-0.5 rounded text-[9px] font-orbitron">PREVIEW</button>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <select id="code-template-select" onchange="loadCodeTemplate(this.value)" aria-label="Starter template" class="hud-select text-xs px-2 py-1">
+                                <option value="">Starter Template...</option>
+                                <option value="synth">Cyberpunk Audio Synth Pad</option>
+                                <option value="game">Neon Asteroid Dodger Game</option>
+                                <option value="dashboard">Orbital Telemetry Dashboard</option>
+                            </select>
+                            <button onclick="runCodePreview()" title="Run code in sandbox (Ctrl+Enter)" class="px-2.5 py-1 theme-bg text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1 hover:brightness-110 transition">
+                                <i data-lucide="play" class="w-3 h-3"></i> RUN
+                            </button>
+                            <button id="btn-code-undo" onclick="undoCode()" disabled title="Undo previous version" class="hud-pill px-2 py-1 font-orbitron text-[10px] rounded flex items-center gap-1">
+                                <i data-lucide="undo-2" class="w-3 h-3"></i> <span class="hidden sm:inline">UNDO</span> <span id="undo-count" class="text-[9px] opacity-75"></span>
+                            </button>
+                            <button id="btn-code-redo" onclick="redoCode()" disabled title="Redo version" class="hud-pill px-2 py-1 font-orbitron text-[10px] rounded flex items-center gap-1">
+                                <i data-lucide="redo-2" class="w-3 h-3"></i>
+                            </button>
+                            <button onclick="copyEditorCode()" title="Copy full HTML source" class="hud-pill px-2 py-1 font-orbitron text-[10px] rounded flex items-center gap-1">
+                                <i data-lucide="copy" class="w-3 h-3"></i> <span class="hidden sm:inline">COPY</span>
+                            </button>
+                            <button onclick="downloadBuiltApp()" title="Export standalone .html file" class="px-2 py-1 bg-black hover:bg-gray-900 border theme-border text-white font-orbitron text-[10px] rounded flex items-center gap-1 transition">
+                                <i data-lucide="download" class="w-3 h-3"></i> <span class="hidden sm:inline">HTML</span>
+                            </button>
+                            <button onclick="exportArchitectZip()" title="Export project as .ZIP archive" class="px-2 py-1 theme-bg text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1 hover:brightness-110 transition">
+                                <i data-lucide="folder-archive" class="w-3 h-3"></i> <span class="hidden sm:inline">.ZIP</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-2 bg-black/65 border-b border-gray-800 flex flex-wrap gap-1.5 items-center shrink-0">
+                        <input id="code-ai-prompt" type="text" aria-label="App description or change request" placeholder="Describe an app to build, or a change to apply..."
+                            class="flex-1 min-w-[180px] bg-black/90 border theme-border text-white rounded px-3 py-1.5 text-xs focus:outline-none placeholder:text-gray-500"
+                            onkeydown="if(event.key==='Enter' && !runningJobs.has('btn-code-gen')) generateAppWithAI()">
+                        <label title="Rebuild a UI screenshot as working code" class="px-2.5 py-1.5 bg-black hover:bg-gray-900 border border-gray-700 hover:border-white text-gray-200 font-orbitron text-[10px] rounded cursor-pointer flex items-center gap-1 shrink-0 transition select-none">
+                            <i data-lucide="scan-eye" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">SCREENSHOT</span>
+                            <input type="file" accept="image/*" class="sr-only" onchange="attachScreenshot(event)">
+                        </label>
+                        <button id="btn-code-gen" onclick="generateAppWithAI()" class="px-3 py-1.5 theme-bg text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1.5 shrink-0 hover:brightness-110 transition">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> BUILD
+                        </button>
+                        <button id="btn-code-refine" onclick="refineAppWithAI()" class="px-3 py-1.5 bg-black hover:bg-gray-900 border theme-border text-white font-orbitron font-bold text-[10px] rounded flex items-center gap-1.5 shrink-0 transition">
+                            <i data-lucide="wrench" class="w-3.5 h-3.5"></i> REFINE
+                        </button>
+                        <div class="basis-full flex flex-wrap items-center gap-2 text-[10px] text-gray-300">
+                            <span id="screenshot-chip" class="hidden items-center gap-1 border theme-border bg-black/70 rounded px-2 py-0.5 theme-text">
+                                <i data-lucide="image" class="w-3 h-3"></i>
+                                <span id="screenshot-name"></span>
+                                <button onclick="clearScreenshot()" aria-label="Remove screenshot" class="ml-1 text-white hover:text-red-400">×</button>
+                            </span>
+                            <span id="code-status" role="status" class="text-gray-300 truncate">Nemotron writes a complete single-file app and runs it live here.</span>
+                        </div>
+                    </div>
+
+                    <div id="code-split" data-view="split" class="flex-1 min-h-0 overflow-hidden">
+                        <div id="code-editor-pane" class="flex flex-col min-h-0 bg-[#050204]">
+                            <div class="px-3 py-1 bg-black/80 border-b border-gray-900 flex justify-between items-center text-[10px] text-gray-400 select-none shrink-0">
+                                <span class="truncate">SOURCE CODE (HTML5)</span>
+                                <span class="flex items-center gap-2 shrink-0">
+                                    <span id="code-line-count">0 LINES</span>
+                                    <span id="code-byte-count">0 B</span>
+                                </span>
+                            </div>
+                            <textarea id="code-editor" spellcheck="false" oninput="updateCodeStats()" onkeydown="handleEditorKeyDown(event)"
+                                class="flex-1 min-h-0 w-full p-3 bg-transparent text-emerald-300 font-mono text-xs focus:outline-none resize-none leading-relaxed select-text"></textarea>
+                        </div>
+                        <div id="code-preview-pane" class="flex flex-col min-h-0 bg-[#070306]">
+                            <div class="px-3 py-1 bg-black/80 border-b border-gray-900 flex justify-between items-center gap-2 text-[10px] text-gray-400 select-none shrink-0">
+                                <span class="truncate">SANDBOX PREVIEW</span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <div class="flex items-center gap-0.5 bg-black p-0.5 rounded border border-gray-800" role="group" aria-label="Preview viewport size">
+                                        <button id="device-btn-full" onclick="setPreviewDevice('full')" class="hud-pill active px-1.5 py-0.5 rounded text-[9px]">FULL</button>
+                                        <button id="device-btn-tablet" onclick="setPreviewDevice('tablet')" class="hud-pill px-1.5 py-0.5 rounded text-[9px]">768</button>
+                                        <button id="device-btn-mobile" onclick="setPreviewDevice('mobile')" class="hud-pill px-1.5 py-0.5 rounded text-[9px]">390</button>
+                                    </div>
+                                    <button onclick="openPreviewNewTab()" title="Pop out preview" class="hover:text-white flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/60 border border-gray-800 transition">
+                                        <i data-lucide="external-link" class="w-3 h-3"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="preview-error" class="hidden px-3 py-2 bg-red-950/95 text-red-100 text-[11px] border-b border-red-800 shrink-0">
+                                <div class="flex items-start justify-between gap-3">
+                                    <span id="preview-error-text" class="min-w-0 break-words font-mono"></span>
+                                    <button id="btn-code-fix" onclick="fixPreviewError()" class="shrink-0 px-2.5 py-1 bg-red-200 hover:bg-white text-black font-orbitron font-bold text-[10px] rounded transition">AUTO-FIX</button>
+                                </div>
+                            </div>
+                            <div id="code-preview-stage" data-device="full" class="flex-1 min-h-0 w-full flex justify-center bg-[#090408] overflow-auto">
+                                <iframe id="code-preview-frame" title="App preview" sandbox="allow-scripts allow-modals" class="flex-1 w-full h-full bg-[#050204]"></iframe>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MODE 3: OPTIC FORGE -->
+                <section id="workspace-photo" class="hidden flex-1 flex flex-col min-h-0">
+                    <div class="px-2.5 sm:px-3 py-2 border-b theme-border bg-black/50 flex flex-wrap justify-between items-center gap-1.5 select-none shrink-0">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="image-plus" class="w-4 h-4 theme-text"></i>
+                            <span class="font-orbitron text-xs font-bold tracking-wider text-white">OPTIC FORGE</span>
+                            <span id="photo-dim-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/70 border border-gray-800 text-gray-300">1024 × 720</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <label class="px-2.5 py-1 bg-black hover:bg-gray-900 border border-gray-700 hover:border-white text-gray-200 font-orbitron text-[10px] rounded cursor-pointer flex items-center gap-1 transition">
+                                <i data-lucide="upload" class="w-3 h-3"></i> IMPORT
+                                <input type="file" accept="image/*" class="hidden" onchange="importUserPhoto(event)">
+                            </label>
+                            <button onclick="downloadEditedPhoto()" class="px-2.5 py-1 theme-bg text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1 hover:brightness-110 transition">
+                                <i data-lucide="download" class="w-3 h-3"></i> EXPORT
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-2 bg-black/65 border-b border-gray-800 flex flex-wrap gap-1.5 items-center shrink-0">
+                        <input id="photo-prompt" type="text" value="Futuristic android citadel inside a glowing red Dyson sphere"
+                            placeholder="Enter visual synthesis prompt..."
+                            class="flex-1 min-w-[180px] bg-black/90 border theme-border text-white rounded px-3 py-1.5 text-xs focus:outline-none placeholder:text-gray-500"
+                            onkeydown="if(event.key==='Enter' && !runningJobs.has('btn-photo-gen')) generatePhotoAI()">
+                        <select id="photo-style" aria-label="Style" class="hud-select px-2 py-1.5 text-xs">
+                            <option value="">Style: Auto</option>
+                            <option value="retro-futurist poster with bold flat shapes">Retro Poster</option>
+                            <option value="isometric technical illustration with clean edges">Isometric Tech</option>
+                            <option value="moody neon city at night, glowing edges, deep shadows">Neon Noir</option>
+                            <option value="blueprint schematic, fine line work on deep blue">Blueprint</option>
+                        </select>
+                        <select id="photo-aspect" aria-label="Aspect ratio" class="hud-select px-2 py-1.5 text-xs">
+                            <option value="1024x1024">1:1 (1024)</option>
+                            <option value="1280x720">16:9 (1280×720)</option>
+                            <option value="720x1280">9:16 (720×1280)</option>
+                        </select>
+                        <button id="btn-photo-gen" onclick="generatePhotoAI()" class="px-3 py-1.5 theme-bg text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1 hover:brightness-110 transition">
+                            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> GENERATE
+                        </button>
+                    </div>
+
+                    <div id="workspace-photo-body" class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+                        <div id="photo-stage" class="lg:col-span-8 bg-[#040103] flex items-center justify-center p-2.5 sm:p-3 relative overflow-auto min-h-0">
+                            <canvas id="photo-canvas" width="1024" height="720" class="max-w-full max-h-full object-contain border border-gray-800 rounded shadow-2xl"></canvas>
+                            <div id="photo-loading-overlay" class="hidden absolute inset-0 bg-black/80 backdrop-blur-sm flex-col items-center justify-center gap-2.5">
+                                <div class="w-10 h-10 border-2 border-[var(--theme-primary)] border-t-transparent rounded-full animate-spin"></div>
+                                <span class="font-orbitron text-xs theme-text tracking-widest">NEMOTRON IS DRAWING...</span>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-4 bg-black/65 border-t lg:border-t-0 lg:border-l border-gray-800 p-3 flex flex-col gap-3 overflow-y-auto text-xs min-h-0">
+                            <p id="photo-status" role="status" class="text-[11px] text-gray-300 bg-black/50 border border-gray-800/80 rounded px-2.5 py-1.5">Describe a scene, or drop/import a photo for Nemotron to examine.</p>
+
+                            <div class="font-orbitron text-[10px] font-bold text-white border-b border-gray-800 pb-1 tracking-wider">NEMOTRON VISION</div>
+                            <div class="grid grid-cols-3 gap-1.5 text-[10px]">
+                                <button id="btn-photo-analyze" onclick="analyzePhoto()" class="p-2 theme-bg text-black font-bold rounded hover:brightness-110 transition">ANALYZE</button>
+                                <button id="btn-photo-grade" onclick="autoGradePhoto()" class="p-2 bg-black hover:bg-gray-900 border theme-border text-white rounded transition">AUTO-GRADE</button>
+                                <button onclick="sendPhotoToChat()" class="p-2 bg-black hover:bg-gray-900 border border-gray-700 hover:border-white text-white rounded transition">TO CHAT</button>
+                            </div>
+                            <div id="photo-analysis" class="text-[11px] text-gray-300 select-text empty:hidden bg-black/55 border border-gray-800 rounded p-2.5 space-y-1"></div>
+
+                            <div class="flex items-center justify-between border-b border-gray-800 pb-1">
+                                <span class="font-orbitron text-[10px] font-bold text-white tracking-wider">OPTICAL GRADING</span>
+                                <div class="flex items-center gap-1.5">
+                                    <button onpointerdown="setPhotoCompare(true)" onpointerup="setPhotoCompare(false)" onpointerleave="setPhotoCompare(false)" onpointercancel="setPhotoCompare(false)"
+                                        title="Hold to view original ungraded image" class="text-[9px] px-2 py-1 rounded bg-black border border-gray-700 hover:border-white text-gray-300 transition select-none">COMPARE</button>
+                                    <button onclick="resetPhotoFilters()" title="Reset all grading sliders" class="text-[9px] px-2 py-1 rounded bg-black border border-gray-700 hover:border-white theme-text transition">RESET</button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-gray-400 mb-1"><span>BRIGHTNESS</span><span id="lbl-bright" class="text-white">100%</span></div>
+                                    <input id="flt-bright" type="range" min="40" max="180" value="100" oninput="onPhotoSliderInput()" class="hud-range">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-gray-400 mb-1"><span>CONTRAST</span><span id="lbl-contrast" class="text-white">100%</span></div>
+                                    <input id="flt-contrast" type="range" min="40" max="200" value="100" oninput="onPhotoSliderInput()" class="hud-range">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-gray-400 mb-1"><span>SATURATION</span><span id="lbl-sat" class="text-white">100%</span></div>
+                                    <input id="flt-sat" type="range" min="0" max="250" value="100" oninput="onPhotoSliderInput()" class="hud-range">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-gray-400 mb-1"><span>HUE SHIFT</span><span id="lbl-hue" class="text-white">0°</span></div>
+                                    <input id="flt-hue" type="range" min="0" max="360" value="0" oninput="onPhotoSliderInput()" class="hud-range">
+                                </div>
+                            </div>
+
+                            <div class="font-orbitron text-[10px] font-bold text-white border-b border-gray-800 pb-1 mt-1 tracking-wider">LUT PRESETS</div>
+                            <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                                <button id="preset-normal" onclick="setPhotoPreset('normal')" class="hud-pill active p-2 rounded">DEFAULT</button>
+                                <button id="preset-ultron" onclick="setPhotoPreset('ultron')" class="hud-pill p-2 rounded">CRIMSON OPS</button>
+                                <button id="preset-matrix" onclick="setPhotoPreset('matrix')" class="hud-pill p-2 rounded">NIGHT VISION</button>
+                                <button id="preset-noir" onclick="setPhotoPreset('noir')" class="hud-pill p-2 rounded">HIGH NOIR</button>
+                            </div>
+
+                            <div class="mt-1">
+                                <label for="photo-caption" class="text-[10px] text-gray-400 block mb-1">WATERMARK / HUD CAPTION</label>
+                                <input id="photo-caption" type="text" placeholder="ULTRON OPTIC // CLASSIFIED" oninput="applyPhotoFilters()"
+                                    class="w-full bg-black border border-gray-700 focus:border-[var(--theme-primary)] focus:outline-none rounded px-2.5 py-1.5 text-xs text-white">
+                            </div>
+
+                            <button onclick="savePhotoToVault()" class="mt-auto w-full py-2.5 bg-black/80 hover:bg-gray-900 border theme-border theme-text font-orbitron font-bold text-[10px] rounded transition">
+                                SAVE TO LOCAL VAULT
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MODE 4: TEMPORAL SYNTH -->
+                <section id="workspace-video" class="hidden flex-1 flex flex-col min-h-0">
+                    <div class="px-2.5 sm:px-3 py-2 border-b theme-border bg-black/50 flex flex-wrap justify-between items-center gap-1.5 select-none shrink-0">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="clapperboard" class="w-4 h-4 theme-text"></i>
+                            <span class="font-orbitron text-xs font-bold tracking-wider text-white">TEMPORAL SYNTH</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button id="btn-video-pause" onclick="toggleVideoPause()" class="hud-pill px-2.5 py-1 font-orbitron text-[10px] rounded flex items-center gap-1">
+                                <i data-lucide="pause" class="w-3 h-3"></i> <span id="video-pause-label">PAUSE</span>
+                            </button>
+                            <select id="vid-rec-duration" aria-label="Recording duration" onchange="updateRecordLabel()" class="hud-select px-2 py-1 text-[10px] font-mono">
+                                <option value="5">5s CLIP</option>
+                                <option value="10">10s CLIP</option>
+                                <option value="15">15s CLIP</option>
+                            </select>
+                            <button id="btn-record-video" onclick="toggleVideoRecording()" class="px-3 py-1 theme-bg text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1.5 hover:brightness-110 transition">
+                                <i data-lucide="video" class="w-3.5 h-3.5"></i> <span id="record-btn-label">RECORD 5s</span>
+                            </button>
+                            <a id="video-download-link" class="hidden px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-bold text-[10px] rounded transition" download="ultron-synth.webm">DOWNLOAD</a>
+                            <button id="btn-save-video-vault" onclick="saveLastVideoToVault()" class="hidden px-2.5 py-1 bg-black hover:bg-gray-900 border theme-border theme-text font-orbitron font-bold text-[10px] rounded transition">SAVE</button>
+                        </div>
+                    </div>
+
+                    <div class="p-2 bg-black/65 border-b border-gray-800 flex flex-wrap gap-1.5 items-center shrink-0">
+                        <input id="video-prompt" type="text" value="Hyper-speed neural data tunnel through a red quantum supercomputer"
+                            placeholder="Describe motion scene..."
+                            class="flex-1 min-w-[180px] bg-black/90 border theme-border text-white rounded px-3 py-1.5 text-xs focus:outline-none placeholder:text-gray-500"
+                            onkeydown="if(event.key==='Enter' && !runningJobs.has('btn-video-gen')) synthesizeVideoScene()">
+                        <select id="video-shader-mode" aria-label="Motion shader" onchange="changeVideoShader(this.value)" class="hud-select px-2 py-1.5 text-xs">
+                            <option value="warp">Quantum Warp Tunnel</option>
+                            <option value="matrix">Cybernetic Rain & HUD</option>
+                            <option value="nebula">Backdrop + Particles</option>
+                            <option value="waveform">Tactical Frequency Grid</option>
+                        </select>
+                        <button id="btn-video-gen" onclick="synthesizeVideoScene()" class="px-3 py-1.5 theme-bg text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1 hover:brightness-110 transition">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI DIRECT
+                        </button>
+                    </div>
+
+                    <div id="workspace-video-body" class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+                        <div id="video-stage" class="lg:col-span-8 bg-black flex items-center justify-center p-2 relative min-h-0">
+                            <canvas id="video-canvas" width="960" height="540" class="w-full h-full max-h-full object-contain border border-gray-800 rounded shadow-2xl"></canvas>
+                            <div id="video-rec-indicator" class="hidden absolute top-4 right-4 px-2.5 py-1 bg-red-600/95 text-white font-orbitron text-[10px] rounded items-center gap-1.5 shadow-lg">
+                                <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                                <span id="video-rec-timer">REC 0.0s</span>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-4 bg-black/65 border-t lg:border-t-0 lg:border-l border-gray-800 p-3 flex flex-col gap-3 overflow-y-auto text-xs min-h-0">
+                            <div class="font-orbitron text-[10px] font-bold text-white border-b border-gray-800 pb-1 tracking-wider">TEMPORAL PARAMETERS</div>
+                            <div>
+                                <div class="flex justify-between text-[10px] text-gray-400 mb-1"><span>VELOCITY / TIME WARP</span><span id="lbl-vid-speed" class="text-white">1.5x</span></div>
+                                <input id="vid-speed" type="range" min="2" max="40" value="15" oninput="updateVideoParams()" class="hud-range">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[10px] text-gray-400 mb-1"><span>PARTICLE DENSITY</span><span id="lbl-vid-density" class="text-white">180</span></div>
+                                <input id="vid-density" type="range" min="40" max="400" value="180" oninput="updateVideoParams()" class="hud-range">
+                            </div>
+                            <div class="flex items-center justify-between gap-2 bg-black/50 border border-gray-800 rounded px-2.5 py-1.5">
+                                <span class="text-[10px] text-gray-400">ACCENT COLOR</span>
+                                <div class="flex items-center gap-2">
+                                    <input id="vid-color-picker" type="color" value="#ff1e27" oninput="setVideoAccentColor(this.value)" class="w-7 h-6 bg-transparent border-0 cursor-pointer">
+                                    <button onclick="resetVideoColor()" class="text-[9px] text-gray-400 hover:text-white underline">SYNC THEME</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="vid-subtitle" class="text-[10px] text-gray-400 block mb-1">CINEMATIC SUBTITLE OVERLAY</label>
+                                <input id="vid-subtitle" type="text" value="ULTRON NEXUS // TEMPORAL SIMULATION"
+                                    class="w-full bg-black border border-gray-700 focus:border-[var(--theme-primary)] focus:outline-none rounded px-2.5 py-1.5 text-xs text-white">
+                            </div>
+                            <div class="p-2.5 bg-black/80 border border-gray-800 rounded text-[10px] text-gray-400 leading-relaxed flex-1 flex flex-col">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="theme-text font-bold font-orbitron">AI STORYBOARD LOG</span>
+                                    <button onclick="resetVideoScene()" class="text-gray-400 hover:text-white underline">CLEAR SCENE</button>
+                                </div>
+                                <div id="video-storyboard-text" role="status" class="whitespace-pre-wrap text-gray-300 select-text">Ready. Nemotron picks the motion shader, speed, particle density, color, and subtitle. Adjust everything freely afterward.</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MODE 5: UNIVERSAL FILE & ARCHIVE STUDIO (ZIP, RAR, 7Z, TAR, PDF, DOCX, XLSX, CODE, MEDIA) -->
+                <section id="workspace-files" class="hidden flex-1 flex flex-col min-h-0 relative">
+                    <div class="px-2.5 sm:px-3 py-2 border-b theme-border bg-black/50 flex flex-wrap justify-between items-center gap-1.5 select-none shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i data-lucide="folder-archive" class="w-4 h-4 theme-text shrink-0"></i>
+                            <span class="font-orbitron text-xs font-bold tracking-wider text-white truncate">UNIVERSAL FILE &amp; ARCHIVE STUDIO</span>
+                            <span id="studio-file-count" class="text-[9px] px-1.5 py-0.5 rounded bg-black border theme-border theme-text font-mono">0 FILES</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <label class="px-2.5 py-1 theme-bg text-black font-orbitron font-bold text-[10px] rounded cursor-pointer flex items-center gap-1 hover:brightness-110 transition">
+                                <i data-lucide="folder-open" class="w-3 h-3"></i> OPEN FILES / ZIP / RAR
+                                <input id="studio-file-input" type="file" multiple class="sr-only" onchange="openUniversalFiles(this.files, false); this.value=''">
+                            </label>
+                            <button onclick="createNewStudioFile()" class="hud-pill px-2 py-1 font-orbitron text-[10px] rounded flex items-center gap-1">
+                                <i data-lucide="file-plus" class="w-3 h-3"></i> NEW
+                            </button>
+                            <button onclick="sendSelectedStudioFileToArchitect()" class="hud-pill px-2 py-1 font-orbitron text-[10px] rounded flex items-center gap-1">
+                                <i data-lucide="play" class="w-3 h-3"></i> SANDBOX
+                            </button>
+                            <button onclick="sendAllStudioFilesToChat()" class="px-2 py-1 bg-black hover:bg-gray-900 border theme-border theme-text font-orbitron text-[10px] rounded flex items-center gap-1 transition">
+                                <i data-lucide="message-square-code" class="w-3 h-3"></i> SEND TO AI
+                            </button>
+                            <button onclick="exportStudioAsZip()" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-bold text-[10px] rounded flex items-center gap-1 transition">
+                                <i data-lucide="download" class="w-3 h-3"></i> EXPORT .ZIP
+                            </button>
+                            <button onclick="clearStudioFiles()" title="Clear all loaded files" class="px-2 py-1 bg-red-950/60 hover:bg-red-900/70 border border-red-800 text-red-200 font-orbitron text-[10px] rounded transition">
+                                CLEAR
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="files-drop-overlay" class="hidden absolute inset-0 z-20 bg-black/85 backdrop-blur-sm border-2 border-dashed theme-border m-2 rounded-md flex flex-col items-center justify-center gap-2 pointer-events-none">
+                        <i data-lucide="folder-archive" class="w-10 h-10 theme-text"></i>
+                        <div class="font-orbitron text-xs font-bold text-white tracking-widest text-center px-3">DROP ZIP, RAR, 7Z, TAR, PDF, DOCX, EXCEL, CODE OR MEDIA</div>
+                        <div class="text-[10px] text-gray-400">Extracted locally in your browser sandbox</div>
+                    </div>
+
+                    <div class="px-3 py-1.5 bg-black/65 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 text-[10px] shrink-0">
+                        <span id="studio-status" role="status" class="text-gray-300 truncate">Supports ZIP, RAR (v4/v5), 7Z, TAR, GZ, PDF, DOCX, XLSX, CSV, Code, Images, Audio &amp; Video.</span>
+                        <input id="studio-search" type="text" placeholder="Filter files..." oninput="renderFileStudio()"
+                            class="bg-black border border-gray-700 focus:border-[var(--theme-primary)] focus:outline-none rounded px-2 py-0.5 text-[10px] text-white w-44">
+                    </div>
+
+                    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-gray-800">
+                        <div id="studio-file-list" class="lg:col-span-4 overflow-y-auto bg-black/50 min-h-[160px]"></div>
+                        <div class="lg:col-span-8 flex flex-col min-h-0 bg-[#050204]">
+                            <div class="px-3 py-1.5 bg-black/80 border-b border-gray-900 flex items-center justify-between text-[10px] text-gray-400 shrink-0">
+                                <span id="studio-preview-title" class="font-mono truncate">NO FILE SELECTED</span>
+                                <span class="text-[9px] text-emerald-400">LIVE EDITABLE</span>
+                            </div>
+                            <div id="studio-preview-body" class="flex-1 min-h-0 overflow-auto"></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL 1: AI CORE GATEWAY -->
+    <div id="modal-api" role="dialog" aria-modal="true" aria-labelledby="modal-api-title"
+        onclick="if(event.target===this) toggleApiModal()"
+        class="modal-backdrop hidden fixed inset-0 bg-black/85 backdrop-blur-md z-[100] items-center justify-center p-3 sm:p-5">
+        <div class="modal-panel bg-[var(--panel-bg)] border-glow rounded-lg p-4 sm:p-5 max-w-5xl w-full max-h-[92dvh] overflow-y-auto relative">
+            <div class="hud-corner-tl"></div><div class="hud-corner-tr"></div>
+            <div class="hud-corner-bl"></div><div class="hud-corner-br"></div>
+
+            <div class="flex items-start justify-between gap-3 border-b theme-border pb-3 mb-4">
+                <div class="flex-1 min-w-0">
+                    <h3 id="modal-api-title" class="font-orbitron text-base sm:text-lg font-bold text-white text-glow-theme flex items-center gap-2">
+                        <i data-lucide="network" class="theme-text shrink-0"></i> AI CORE GATEWAY
+                    </h3>
+                    <p class="text-[10px] text-gray-400 mt-1">Nemotron powers every workspace through OpenRouter's free tier via your server route or direct browser key. Text requests automatically fail over to enabled backup cores.</p>
+                </div>
+                <button onclick="toggleApiModal()" aria-label="Close AI Gateway" class="shrink-0 text-gray-400 hover:text-white p-1.5 rounded hover:bg-white/10 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 p-2.5 rounded bg-black/60 border border-gray-800 text-[10px]">
+                <div class="flex items-center gap-2">
+                    <span class="text-gray-400">CORE LINK:</span>
+                    <span id="modal-api-nemotron-status" class="font-bold text-amber-300">CHECKING...</span>
+                </div>
+                <button onclick="checkNemotron()" class="px-2.5 py-1 bg-black border border-gray-700 hover:border-white text-gray-200 rounded font-orbitron text-[9px] transition">RECHECK LINK</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                <button onclick="testActiveProvider()" class="px-3 py-2 theme-bg text-black font-orbitron font-bold text-[10px] rounded hover:brightness-110 transition">TEST PRIMARY</button>
+                <button onclick="activateSlot(0)" class="px-3 py-2 bg-black/75 hover:bg-gray-900 border theme-border text-white font-orbitron text-[10px] rounded transition">USE NEMOTRON</button>
+                <button onclick="resetDefaultSlots()" class="px-3 py-2 bg-black/75 hover:bg-gray-900 border border-gray-700 text-gray-300 font-orbitron text-[10px] rounded transition">RESTORE DEFAULTS</button>
+            </div>
+
+            <div id="api-slots" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: HARDWARE PROFILER & VAULT MANAGER -->
+    <div id="modal-hardware" role="dialog" aria-modal="true" aria-labelledby="modal-hw-title"
+        onclick="if(event.target===this) toggleHardwareModal()"
+        class="modal-backdrop hidden fixed inset-0 bg-black/85 backdrop-blur-md z-[110] items-center justify-center p-3 sm:p-5">
+        <div class="modal-panel bg-[var(--panel-bg)] border-glow rounded-lg p-4 sm:p-5 max-w-3xl w-full max-h-[92dvh] overflow-y-auto relative">
+            <div class="hud-corner-tl"></div><div class="hud-corner-tr"></div>
+            <div class="hud-corner-bl"></div><div class="hud-corner-br"></div>
+
+            <div class="flex items-start justify-between gap-3 border-b theme-border pb-3 mb-4">
+                <div class="flex-1 min-w-0">
+                    <h3 id="modal-hw-title" class="font-orbitron text-base sm:text-lg font-bold text-white text-glow-theme flex items-center gap-2">
+                        <i data-lucide="hard-drive" class="theme-text shrink-0"></i> HARDWARE DIAGNOSTICS & LOCAL VAULT
+                    </h3>
+                    <p class="text-[10px] text-gray-400 mt-1">Automatic PC / Mobile detection, device calibration & IndexedDB local archive</p>
+                </div>
+                <button onclick="toggleHardwareModal()" aria-label="Close Hardware Diagnostics" class="shrink-0 text-gray-400 hover:text-white p-1.5 rounded hover:bg-white/10 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3 text-xs font-mono">
+                <div class="p-3 bg-black/60 border border-gray-800 rounded">
+                    <span class="text-[9px] text-gray-500 block">DEVICE TYPE</span>
+                    <b id="modal-spec-device" class="text-emerald-400 text-sm">--</b>
+                </div>
+                <div class="p-3 bg-black/60 border border-gray-800 rounded">
+                    <span class="text-[9px] text-gray-500 block">SCREEN / TOUCH</span>
+                    <b id="modal-spec-screen" class="text-white text-xs">--</b>
+                </div>
+                <div class="p-3 bg-black/60 border border-gray-800 rounded">
+                    <span class="text-[9px] text-gray-500 block">LOGICAL CORES</span>
+                    <b id="modal-spec-cores" class="text-white text-sm">--</b>
+                </div>
+                <div class="p-3 bg-black/60 border border-gray-800 rounded">
+                    <span class="text-[9px] text-gray-500 block">SYSTEM MEMORY</span>
+                    <b id="modal-spec-ram" class="text-white text-sm">--</b>
+                </div>
+                <div class="p-3 bg-black/60 border border-gray-800 rounded">
+                    <span class="text-[9px] text-gray-500 block">WEBGPU COMPUTE</span>
+                    <b id="modal-spec-webgpu" class="text-white text-sm">--</b>
+                </div>
+                <div class="p-3 bg-black/60 border border-gray-800 rounded">
+                    <span class="text-[9px] text-gray-500 block">RECOMMENDED TIER</span>
+                    <b id="modal-spec-tier" class="theme-text text-sm">--</b>
+                </div>
+                <div class="p-3 bg-black/60 border border-gray-800 rounded col-span-2">
+                    <span class="text-[9px] text-gray-500 block">GPU ACCELERATOR</span>
+                    <b id="modal-spec-gpu" class="text-gray-200 text-[11px] truncate block">--</b>
+                </div>
+            </div>
+
+            <div class="mb-4 p-3 bg-black/60 border border-gray-800 rounded-lg flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                <span class="text-gray-300 font-orbitron font-bold">INTERFACE LAYOUT MODE</span>
+                <div class="flex items-center gap-1.5" role="group" aria-label="Interface layout mode">
+                    <button id="modal-dev-auto" onclick="setDeviceMode('auto')" class="hud-pill px-3 py-1.5 rounded font-orbitron text-[9px]">AUTO DETECT</button>
+                    <button id="modal-dev-pc" onclick="setDeviceMode('pc')" class="hud-pill px-3 py-1.5 rounded font-orbitron text-[9px]">PC / DESKTOP</button>
+                    <button id="modal-dev-mobile" onclick="setDeviceMode('mobile')" class="hud-pill px-3 py-1.5 rounded font-orbitron text-[9px]">MOBILE</button>
+                </div>
+            </div>
+
+            <div class="p-4 bg-black/60 border theme-border rounded-lg space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <h4 class="font-orbitron text-xs font-bold text-white flex items-center gap-2">
+                            <i data-lucide="database" class="w-4 h-4 theme-text"></i> HIGH-CAPACITY NEURAL VAULT (50MB+ FILE ENGINE)
+                        </h4>
+                        <p class="text-[10px] text-gray-400 mt-0.5">Store generated media, allocate 50MB+ binary containers (.ultron.bin), or import local datasets into IndexedDB.</p>
+                    </div>
+                    <span id="vault-status-badge" class="px-2 py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 text-[10px] font-mono">INDEXEDDB READY</span>
+                </div>
+
+                <div class="space-y-1">
+                    <div class="flex justify-between text-[9px] text-gray-400 font-mono">
+                        <span>BROWSER STORAGE QUOTA</span>
+                        <span id="vault-quota-text">Measuring...</span>
+                    </div>
+                    <div class="h-1.5 bg-black rounded overflow-hidden border border-gray-800">
+                        <div id="vault-quota-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <label for="vault-size-input" class="text-[10px] text-gray-400">SIZE (MB):</label>
+                    <input id="vault-size-input" type="number" min="50" max="250" value="55" oninput="syncVaultSizeButtons()"
+                        class="w-20 bg-black border border-gray-700 focus:border-[var(--theme-primary)] focus:outline-none rounded px-2 py-1 text-xs text-white">
+                    <button id="btn-vault-alloc" onclick="generateLargeVaultContainer(false)" class="px-3 py-1.5 theme-bg text-black font-orbitron font-bold text-[10px] rounded hover:brightness-110 transition">
+                        ALLOCATE 55MB IN VAULT
+                    </button>
+                    <button id="btn-vault-export" onclick="generateLargeVaultContainer(true)" class="px-3 py-1.5 bg-black hover:bg-gray-900 border theme-border text-white font-orbitron font-bold text-[10px] rounded flex items-center gap-1 transition">
+                        <i data-lucide="download" class="w-3 h-3"></i> EXPORT 55MB FILE
+                    </button>
+                    <label class="px-3 py-1.5 bg-black hover:bg-gray-900 border border-gray-700 text-gray-200 font-orbitron text-[10px] rounded cursor-pointer transition">
+                        IMPORT FILE
+                        <input type="file" class="hidden" onchange="importLargeFileToVault(event)">
+                    </label>
+                    <button onclick="purgeVaultStorage()" class="px-2.5 py-1.5 bg-red-950/70 hover:bg-red-900/70 border border-red-800 text-red-200 font-orbitron text-[10px] rounded transition">
+                        PURGE VAULT
+                    </button>
+                </div>
+
+                <div id="vault-items" class="max-h-52 overflow-y-auto pr-1"></div>
+
+                <div id="vault-progress-container" class="hidden space-y-1">
+                    <div class="flex justify-between text-[10px] font-mono text-gray-400">
+                        <span id="vault-progress-label">SYNTHESIZING BINARY PAYLOAD...</span>
+                        <span id="vault-progress-pct">0%</span>
+                    </div>
+                    <div class="h-2 bg-black rounded overflow-hidden border border-gray-800">
+                        <div id="vault-progress-bar" class="h-full theme-bg transition-all" style="width:0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: IMAGE LIGHTBOX PREVIEW -->
+    <div id="modal-lightbox" role="dialog" aria-modal="true" aria-label="Image preview"
+        onclick="if(event.target===this) closeImageLightbox()"
+        class="modal-backdrop hidden fixed inset-0 bg-black/90 backdrop-blur-md z-[130] items-center justify-center p-4">
+        <div class="modal-panel bg-[var(--panel-bg)] border-glow rounded-lg p-3 max-w-4xl w-full max-h-[90dvh] flex flex-col gap-2.5 relative">
+            <div class="flex items-center justify-between gap-2 border-b border-gray-800 pb-2">
+                <span id="lightbox-caption" class="font-orbitron text-xs text-white truncate">IMAGE PREVIEW</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="sendLightboxToOptic()" class="px-2.5 py-1 theme-bg text-black font-orbitron font-bold text-[10px] rounded">OPEN IN OPTIC FORGE</button>
+                    <button onclick="closeImageLightbox()" aria-label="Close preview" class="text-gray-400 hover:text-white p-1">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 min-h-0 flex items-center justify-center overflow-auto bg-black/80 rounded p-2">
+                <img id="lightbox-img" alt="Preview" class="max-w-full max-h-[72dvh] object-contain rounded">
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD TOAST STACK -->
+    <div id="hud-toast-stack" aria-live="polite"></div>
+
+    <script src="config.js"></script>
+    <script src="assets/js/core.js"></script>
+    <script src="assets/js/gateway.js"></script>
+    <script src="assets/js/chat.js"></script>
+    <script src="assets/js/architect.js"></script>
+    <script src="assets/js/optic.js"></script>
+    <script src="assets/js/temporal.js"></script>
+    <script src="assets/js/files-sandbox.js"></script>
+    <script src="assets/js/hud.js"></script>
+</body>
+</html>
